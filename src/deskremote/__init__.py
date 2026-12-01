@@ -1,3 +1,3 @@
 """DeskRemote – Fernbedienung für Teufel Raumfeld (Windows und macOS)."""
 
-__version__ = "2.6.0"
+__version__ = "2.6.1"

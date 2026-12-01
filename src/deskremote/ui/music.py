@@ -10,7 +10,7 @@ from typing import Callable
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
-    QComboBox, QHBoxLayout, QLineEdit, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
+    QComboBox, QHBoxLayout, QLineEdit, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from ..i18n import tr
@@ -55,6 +55,7 @@ class MusicWindow(QWidget):
     favorites_changed = Signal()
     toggle_requested = Signal()  # Play/Pause im Ziel-Raum (beim gerade laufenden Titel)
     add_requested = Signal(str)  # Objekt-ID → in die Teufel-Favoriten (sobald die Anlage-Liste da ist)
+    remove_requested = Signal(str)  # Ziel-Objekt → aus den Teufel-Favoriten entfernen (nach Rückfrage)
     _fav_ready = Signal(object, str)  # Favorite oder None, objectName des Sterns
 
     def __init__(self, servers: list, covers, cfg: Config, save: Callable[[Config], None],
@@ -425,14 +426,21 @@ class MusicWindow(QWidget):
         return self.cfg.anlage_favorites is not None
 
     def _on_anlage(self, object_id: str) -> bool:
-        """Steht das Objekt schon in den Teufel-Favoriten? Alben auch unter ihrem zweiten Pfad erkennen
+        """Steht das Objekt schon in den Teufel-Favoriten?"""
+        return self._anlage_entry(object_id) is not None
+
+    def _anlage_entry(self, object_id: str) -> Favorite | None:
+        """Der Teufel-Favorit zu diesem Objekt. Alben auch unter ihrem zweiten Pfad erkennen
         (…/Albums/A+X und …/Artists/A/A+X enden gleich)."""
-        targets = {f.target for f in self.cfg.anlage_favorites or [] if f.on_anlage}
-        if object_id in targets:
-            return True
+        favs = [f for f in self.cfg.anlage_favorites or [] if f.on_anlage]
+        exact = next((f for f in favs if f.target == object_id), None)
+        if exact is not None:
+            return exact
         tail = object_id.rsplit("/", 1)[-1]
-        return (object_id.startswith("0/My Music/") and "+" in tail
-                and any(t.startswith("0/My Music/") and t.rsplit("/", 1)[-1] == tail for t in targets))
+        if not (object_id.startswith("0/My Music/") and "+" in tail):
+            return None
+        return next((f for f in favs if f.target.startswith("0/My Music/") and f.target.rsplit("/", 1)[-1] == tail),
+                    None)
 
     def refresh_stars(self) -> None:
         """Nach neuer Teufel-Liste (auch aus der Teufel-App): Sterne passend füllen."""
@@ -441,16 +449,16 @@ class MusicWindow(QWidget):
         for star in self.findChildren(QPushButton):
             target = star.property("target")
             if target:
-                star.setText("★" if self._on_anlage(target) else "☆")
+                self._style_anlage_star(star, target)
 
     def _star(self, object_name: str, kind: str, container_id: str, start: int, name: str,
               cover: str | None, object_id: str = "") -> QPushButton:
         if self._anlage_mode() and object_id:
-            b = QPushButton("★" if self._on_anlage(object_id) else "☆")
+            b = QPushButton()
             b.setObjectName(object_name)
             b.setProperty("target", object_id)
             b.setProperty("round", True)
-            b.setToolTip(tr("Zu den Teufel-Favoriten (auch in der Teufel-App)"))
+            self._style_anlage_star(b, object_id)
             b.clicked.connect(lambda _=False: self._add_to_anlage(object_id, b))
             return b
         server = self._server()
@@ -463,12 +471,36 @@ class MusicWindow(QWidget):
         b.clicked.connect(lambda _=False: self._add_favorite(object_name, kind, container_id, start, name, cover))
         return b
 
+    def _style_anlage_star(self, star: QPushButton, object_id: str) -> None:
+        on = self._on_anlage(object_id)
+        star.setText("★" if on else "☆")
+        star.setToolTip(tr("Aus den Teufel-Favoriten entfernen (auch in der Teufel-App)") if on
+                        else tr("Zu den Teufel-Favoriten (auch in der Teufel-App)"))
+
     def _add_to_anlage(self, object_id: str, button: QPushButton) -> None:
+        """☆ legt auf der Anlage an, ★ entfernt dort (nach Rückfrage – wirkt auch in der Teufel-App)."""
         server = self._server()
-        if server is None or not server.is_raumfeld or self._on_anlage(object_id):
+        if server is None or not server.is_raumfeld:
+            return
+        entry = self._anlage_entry(object_id)
+        if entry is not None:
+            if self.confirm_remove(entry.name):
+                button.setText("…")  # die Anlage bestätigt mit der neuen Liste
+                self.remove_requested.emit(entry.target)
             return
         button.setText("…")  # die Anlage bestätigt mit der neuen Liste
         self.add_requested.emit(object_id)
+
+    def confirm_remove(self, name: str) -> bool:
+        box = QMessageBox(QMessageBox.Question, tr("Teufel-Favoriten"),
+                          tr("Diese Favoriten werden auf der Anlage entfernt – auch in der Teufel-App:\n\n{names}",
+                             names=name), parent=self)
+        box.setTextFormat(Qt.PlainText)  # Namen kommen von der Anlage – nie als HTML auswerten
+        box.setStyleSheet(STYLESHEET)
+        ok = box.addButton(tr("Entfernen"), QMessageBox.AcceptRole)
+        box.addButton(tr("Abbrechen"), QMessageBox.RejectRole)
+        box.exec()
+        return box.clickedButton() is ok
 
     def _add_favorite(self, star_name: str, kind: str, container_id: str, start: int, name: str,
                       cover: str | None) -> None:

@@ -181,6 +181,7 @@ class App:
             w.play.connect(self.play_container)
             w.play_shuffled.connect(self.play_container_shuffled)
             w.add_requested.connect(lambda object_id: self.submit("add_favorite", (object_id,)))
+            w.remove_requested.connect(lambda target: self._remove_on_anlage([target]))
             w.toggle_requested.connect(self._toggle_target)
             self.worker.state_changed.connect(w.set_state)
             w.set_state(self._rooms)

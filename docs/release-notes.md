@@ -1,5 +1,10 @@
 Inoffizielle Fernbedienung für Teufel Raumfeld – jetzt für Windows **und macOS**, fertig zum Herunterladen.
 
+## Neu in 2.6.1
+
+- **Pause auch beim Künstler und Album:** Läuft im Ziel-Raum Musik, die über ▶ beim Künstler oder Album gestartet wurde, zeigt der Knopf Pause. Ein Klick pausiert bzw. spielt weiter, statt neu (beim Künstler: zufällig) zu starten.
+- **★ entfernt wieder:** In der Musik-Ansicht entfernt ein Klick auf ★ den Teufel-Favoriten nach einer Rückfrage – auch in der Teufel-App.
+
 ## Neu in 2.6.0
 
 - **DeskRemote für den Mac:** dieselben Funktionen wie unter Windows, als Menüleisten-App (Symbol oben rechts, kein Dock-Symbol). Für Macs mit Apple-Chip und mit Intel-Prozessor.

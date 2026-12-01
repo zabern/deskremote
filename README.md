@@ -49,8 +49,8 @@ Wer lieber selbst baut: siehe „Bauen und Testen“; direkt aus dem Quellcode g
 ## Musik vom NAS
 
 - Voraussetzung: den Musikordner des NAS **einmal in der Teufel-App** als Musikquelle hinzufügen. Raumfeld liest ihn dann selbst ein.
-- Im Ausklappfenster **„Musik“**: Künstler (Start), Alben, Ordner, Suche. ▶ beim Album spielt das ganze Album, ▶ beim Titel ab diesem Titel, ▶ beim Künstler alle seine Titel im Zufallsmodus – jeweils im Ziel-Raum bzw. der Ziel-Gruppe. Beim Titel, der gerade im Ziel-Raum läuft, steht Pause statt ▶.
-- **☆** legt Album, Titel oder Künstler in den Teufel-Favoriten an (auch in der Teufel-App sichtbar).
+- Im Ausklappfenster **„Musik“**: Künstler (Start), Alben, Ordner, Suche. ▶ beim Album spielt das ganze Album, ▶ beim Titel ab diesem Titel, ▶ beim Künstler alle seine Titel im Zufallsmodus – jeweils im Ziel-Raum bzw. der Ziel-Gruppe. Läuft im Ziel-Raum gerade dieser Titel, dieses Album oder dieser Künstler, steht dort Pause statt ▶ – ein Klick pausiert bzw. spielt weiter.
+- **☆** legt Album, Titel oder Künstler in den Teufel-Favoriten an (auch in der Teufel-App sichtbar); **★** entfernt ihn dort wieder, nach einer Rückfrage.
 - Weitere DLNA-Server im Heimnetz erscheinen ebenfalls als Quelle (ob Raumfeld deren Alben abspielt, hängt vom Server ab).
 
 ## Spotify

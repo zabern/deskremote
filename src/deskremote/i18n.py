@@ -216,6 +216,8 @@ EN: dict[str, str] = {
     "Teufel-Favorit · Wiedergabeliste": "Teufel favorite · playlist",
     "Teufel-Favoriten": "Teufel favorites",
     "Zu den Teufel-Favoriten (auch in der Teufel-App)": "Add to Teufel favorites (also in the Teufel app)",
+    "Aus den Teufel-Favoriten entfernen (auch in der Teufel-App)":
+        "Remove from Teufel favorites (also in the Teufel app)",
     "{name} konnte nicht starten": "{name} could not start",
     "{name} konnte nicht starten ({error})": "{name} could not start ({error})",
     "{name} steht nicht mehr in den Teufel-Favoriten": "{name} is no longer among the Teufel favorites",

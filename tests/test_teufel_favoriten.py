@@ -574,3 +574,35 @@ def test_settings_without_move_sends_no_reorder(qtbot, monkeypatch):
     qtbot.mouseClick(w.findChild(QPushButton, "delete"), Qt.LeftButton)  # nur löschen
     qtbot.mouseClick(w.findChild(QPushButton, "save"), Qt.LeftButton)
     assert got == []
+
+
+def test_music_star_click_on_filled_star_removes_after_confirmation(qtbot, monkeypatch):
+    """2.6.1: ★ ein zweites Mal klicken entfernt den Teufel-Favoriten (nach Rückfrage, wie in den Einstellungen)."""
+    from deskremote.ui.music import MusicWindow
+    from test_music import FakeMS
+    cfg = anlage_cfg()
+    cfg.target_room = "uuid:bad"
+    same = Favorite("Album 01", ALBUM.url, kind=ANLAGE, ref="0/Favorites/MyFavorites/8",
+                    target="0/My Music/Artists/Naked%20Lunch/Naked Lunch+Album%2001", sub="album")
+    take_anlage_favorites(cfg, FAVS + [same])
+    w = MusicWindow([FakeMS()], None, cfg, save=lambda c: None, run_async=False)
+    qtbot.addWidget(w)
+    w.show_albums()
+    star = w.findChild(QPushButton, "star:0")
+    assert star.text() == "★"
+    asked = []
+    monkeypatch.setattr(w, "confirm_remove", lambda name: asked.append(name) or False)
+    removed = []
+    w.remove_requested.connect(removed.append)
+    qtbot.mouseClick(star, Qt.LeftButton)
+    assert asked == ["Album 01"] and removed == [] and star.text() == "★"  # abgebrochen
+    monkeypatch.setattr(w, "confirm_remove", lambda name: True)
+    qtbot.mouseClick(star, Qt.LeftButton)
+    # entfernt wird das Ziel, unter dem der Favorit auf der Anlage steht (hier der Künstler-Pfad)
+    assert removed == ["0/My Music/Artists/Naked%20Lunch/Naked Lunch+Album%2001"] and star.text() == "…"
+
+
+def test_app_removes_music_star_on_anlage():
+    from deskremote import app
+    src = Path(app.__file__).read_text(encoding="utf-8")
+    assert "w.remove_requested.connect(lambda target: self._remove_on_anlage([target]))" in src
