@@ -19,7 +19,7 @@ from ..core.anlage import RoomState
 from ..core.config import Config
 from .theme import (
     ICON_NEXT, ICON_PAUSE, ICON_PLAY, ICON_POWER, ICON_PREV, ICON_REPEAT_ALL, ICON_REPEAT_ONE, ICON_SEARCH,
-    ICON_SHUFFLE, RED, SEPARATOR, SPOTIFY_ICON_PX, STYLESHEET, WHITE, PlainLabel, glyph_icon, spotify_icon_uri,
+    ICON_SHUFFLE, RED, SEPARATOR, SPOTIFY_ICON_PX, STYLESHEET, WHITE, PlainLabel, glyph_icon, set_glyph, spotify_icon_uri,
 )
 
 
@@ -273,7 +273,7 @@ class Popup(QWidget):
         """Symbol sofort umschalten; der nächste Zustand von der Anlage bestätigt oder korrigiert."""
         playing = not bool(button.property("playing"))
         button.setProperty("playing", playing)
-        button.setText(ICON_PAUSE if playing else ICON_PLAY)
+        set_glyph(button, ICON_PAUSE if playing else ICON_PLAY)
         _repolish(button)
         self.action.emit("toggle_play", (room_udn,))
 
@@ -354,8 +354,9 @@ class Popup(QWidget):
 
     # Bausteine ---------------------------------------------------------
     def _play_button(self, key: str, r: RoomState) -> QPushButton:
-        play = QPushButton(ICON_PAUSE if r.playing else ICON_PLAY)
+        play = QPushButton()
         play.setProperty("icon_btn", True)
+        set_glyph(play, ICON_PAUSE if r.playing else ICON_PLAY)
         play.setObjectName(f"play:{key}")
         play.setProperty("round", True)
         play.setProperty("playing", r.playing)
@@ -392,9 +393,10 @@ class Popup(QWidget):
 
     def _power_button(self, r: RoomState) -> QPushButton:
         standby = r.power.endswith("STANDBY")
-        power = QPushButton(ICON_POWER)
+        power = QPushButton()
         power.setProperty("icon_btn", True)
         power.setProperty("standby", standby)
+        set_glyph(power, ICON_POWER)
         power.setProperty("on", not standby)
         power.setObjectName(f"standby:{r.udn}")
         power.setProperty("round", True)
@@ -416,12 +418,13 @@ class Popup(QWidget):
         return slider
 
     def _mode_button(self, glyph: str, name: str, active: bool, tip: str) -> QPushButton:
-        b = QPushButton(glyph)
+        b = QPushButton()
         b.setObjectName(name)
         b.setProperty("round", True)
         b.setProperty("icon_btn", True)
         b.setProperty("on", active)        # aktiv: weiß mit Ring
         b.setProperty("standby", not active)  # aus: gedämpft
+        set_glyph(b, glyph)
         b.setToolTip(tip)
         b.setCursor(Qt.PointingHandCursor)
         return b
@@ -434,9 +437,11 @@ class Popup(QWidget):
             row.addSpacing(38)
         prev = self._mode_button(ICON_PREV, f"prev:{key}", False, tr("Vorheriger Titel"))
         prev.setProperty("standby", False)
+        set_glyph(prev, ICON_PREV)  # Farbe folgt „standby“
         prev.clicked.connect(lambda _=False, u=r.udn: self.action.emit("previous_track", (u,)))
         nxt = self._mode_button(ICON_NEXT, f"next:{key}", False, tr("Nächster Titel"))
         nxt.setProperty("standby", False)
+        set_glyph(nxt, ICON_NEXT)
         nxt.clicked.connect(lambda _=False, u=r.udn: self.action.emit("next_track", (u,)))
         shuffle = self._mode_button(ICON_SHUFFLE, f"shuffle:{key}", r.shuffle,
                                     tr("Zufall") if r.repeat != "one" else tr("Zufall (nicht mit „einen wiederholen“)"))

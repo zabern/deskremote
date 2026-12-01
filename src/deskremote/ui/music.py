@@ -20,7 +20,7 @@ from ..raumfeld.media import (
     ALBUMS, ARTISTS, FOLDERS, PAGE_SIZE, SEARCH_ALBUMS, SEARCH_ARTISTS, MediaContainer, Page, container_uri,
     normalize_raumfeld_album,
 )
-from .theme import ICON_PAUSE, ICON_PLAY, STYLESHEET, PlainLabel, app_icon
+from .theme import ICON_PAUSE, ICON_PLAY, STYLESHEET, PlainLabel, app_icon, set_glyph
 
 DEBOUNCE_MS = 400
 ROOT = "0"  # Wurzel fremder DLNA-Server
@@ -365,10 +365,11 @@ class MusicWindow(QWidget):
             lay.addWidget(open_btn)
             artist_play = item.kind == "artist" and self._raumfeld_source()
             if item.kind in ("album", "folder") or artist_play:
-                play = QPushButton(ICON_PLAY)
+                play = QPushButton()
                 play.setObjectName(f"play:{index}")
                 play.setProperty("round", True)
                 play.setProperty("icon_btn", True)
+                set_glyph(play, ICON_PLAY)
                 if artist_play:
                     play.setToolTip(tr("Alle Titel im Zufallsmodus"))
                     play.clicked.connect(lambda _=False, c=item: self._play_artist(c))
@@ -388,10 +389,11 @@ class MusicWindow(QWidget):
                 dur = PlainLabel(item.duration.split(".")[0].removeprefix("0:"))
                 dur.setProperty("muted", True)
                 lay.addWidget(dur)
-            play = QPushButton(ICON_PLAY)
+            play = QPushButton()
             play.setObjectName(f"playtrack:{index}")
             play.setProperty("round", True)
             play.setProperty("icon_btn", True)
+            set_glyph(play, ICON_PLAY)
             play.setProperty("track_key", track_key(item.id))
             play.clicked.connect(lambda _=False, i=index, b=play: self._track_clicked(i, b))
             self._style_track_button(play)
@@ -544,7 +546,7 @@ class MusicWindow(QWidget):
 
     def _style_track_button(self, button: QPushButton) -> None:
         current, playing = self._is_current(button), self._now[1]
-        button.setText(ICON_PAUSE if current and playing else ICON_PLAY)
+        set_glyph(button, ICON_PAUSE if current and playing else ICON_PLAY)
         if current:
             button.setToolTip(tr("Pause") if playing else tr("Weiterspielen"))
         else:

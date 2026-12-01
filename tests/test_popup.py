@@ -166,12 +166,12 @@ def test_external_text_is_never_rich_text(qtbot):
 
 
 def test_play_click_flips_icon_immediately(qtbot):
-    from deskremote.ui.theme import ICON_PAUSE, ICON_PLAY
+    from deskremote.ui.theme import ICON_PAUSE, ICON_PLAY, glyph_of
     p, _ = popup(qtbot)
     b = btn(p, "play:uuid:zkueche")
-    assert b.text() == ICON_PLAY
+    assert glyph_of(b) == ICON_PLAY
     qtbot.mouseClick(b, Qt.LeftButton)
-    assert b.text() == ICON_PAUSE
+    assert glyph_of(b) == ICON_PAUSE
 
 
 def test_favorites_wrap_after_three(qtbot):

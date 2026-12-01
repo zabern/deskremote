@@ -440,7 +440,7 @@ def test_current_track_shows_pause_and_toggles(qtbot):
     from deskremote.core.anlage import RoomState
     from deskremote.raumfeld.media import MediaContainer
     from deskremote.ui.music import MusicWindow
-    from deskremote.ui.theme import ICON_PAUSE, ICON_PLAY
+    from deskremote.ui.theme import ICON_PAUSE, ICON_PLAY, glyph_of
     cfg = default_config()
     cfg.target_room = "uuid:bad"
     w = MusicWindow([FakeMS()], None, cfg, save=lambda c: None, run_async=False)
@@ -451,17 +451,17 @@ def test_current_track_shows_pause_and_toggles(qtbot):
     playing = RoomState("uuid:bad", "Bad", "uuid:z", "ACTIVE", True, None, 30, False, is_queue=True,
                         track_id="0/My Music/Artists/X/X+Y/" + second)
     w.set_state([playing])
-    assert btn(1).text() == ICON_PAUSE and btn(0).text() == ICON_PLAY
+    assert glyph_of(btn(1)) == ICON_PAUSE and glyph_of(btn(0)) == ICON_PLAY
     with qtbot.waitSignal(w.toggle_requested):
         qtbot.mouseClick(btn(1), Qt.LeftButton)
-    assert btn(1).text() == ICON_PLAY  # sofort umgeschaltet, die Anlage bestätigt
+    assert glyph_of(btn(1)) == ICON_PLAY  # sofort umgeschaltet, die Anlage bestätigt
     w.set_state([RoomState("uuid:bad", "Bad", "uuid:z", "ACTIVE", False, None, 30, False, is_queue=True,
                            track_id=playing.track_id)])
-    assert btn(1).text() == ICON_PLAY
+    assert glyph_of(btn(1)) == ICON_PLAY
     other_room = RoomState("uuid:kueche", "Küche", "uuid:k", "ACTIVE", True, None, 30, False, is_queue=True,
                            track_id=playing.track_id)
     w.set_state([other_room])  # läuft nur woanders → hier kein Pause
-    assert btn(1).text() == ICON_PLAY
+    assert glyph_of(btn(1)) == ICON_PLAY
 
 
 # --- Umsortieren (entfernen + neu anlegen → steht oben) ------------------------
