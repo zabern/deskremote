@@ -530,3 +530,40 @@ def test_container_pause_only_for_target_room(qtbot):
     w.show_artists()
     w.set_state([_playing("0/My Music/Artists/X/AllTracks/abc123", udn="uuid:kueche")])
     assert glyph_of(btn(w, "play:0")) == ICON_PLAY
+
+
+def test_pause_click_survives_stale_playing_report(qtbot, monkeypatch):
+    """Raumfeld meldet nach Pause noch ein paar Sekunden „spielt“ (TRANSITIONING) – das Symbol darf
+    nicht zurückspringen. Bestätigt die Anlage oder ist die Frist um, gilt wieder ihr Stand."""
+    from deskremote.ui import music
+    from deskremote.ui.theme import ICON_PAUSE, ICON_PLAY, glyph_of
+    clock = [100.0]
+    monkeypatch.setattr(music.time, "monotonic", lambda: clock[0])
+    w, _, _ = window(qtbot)
+    w.show_artists()
+    track = "0/My Music/Artists/X/AllTracks/abc123"
+    w.set_state([_playing(track)])
+    with qtbot.waitSignal(w.toggle_requested):
+        qtbot.mouseClick(btn(w, "play:0"), Qt.LeftButton)
+    assert glyph_of(btn(w, "play:0")) == ICON_PLAY
+    clock[0] += 0.5
+    w.set_state([_playing(track)])  # veralteter Stand direkt nach Pause
+    assert glyph_of(btn(w, "play:0")) == ICON_PLAY
+    w.set_state([_playing(track, playing=False)])  # Anlage bestätigt
+    w.set_state([_playing(track)])  # später wirklich wieder gestartet (z. B. am Handy)
+    assert glyph_of(btn(w, "play:0")) == ICON_PAUSE
+
+
+def test_optimistic_state_expires(qtbot, monkeypatch):
+    from deskremote.ui import music
+    from deskremote.ui.theme import ICON_PAUSE, glyph_of
+    clock = [100.0]
+    monkeypatch.setattr(music.time, "monotonic", lambda: clock[0])
+    w, _, _ = window(qtbot)
+    w.show_artists()
+    track = "0/My Music/Artists/X/AllTracks/abc123"
+    w.set_state([_playing(track)])
+    qtbot.mouseClick(btn(w, "play:0"), Qt.LeftButton)
+    clock[0] += 20  # Pause kam nie an – nach der Frist zählt die Anlage
+    w.set_state([_playing(track)])
+    assert glyph_of(btn(w, "play:0")) == ICON_PAUSE

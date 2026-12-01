@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import random
 import threading
+import time
 from dataclasses import dataclass, field
 from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
-    QComboBox, QHBoxLayout, QLineEdit, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
+    QComboBox, QHBoxLayout, QLineEdit, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from ..i18n import tr
@@ -20,9 +21,13 @@ from ..raumfeld.media import (
     ALBUMS, ARTISTS, FOLDERS, PAGE_SIZE, SEARCH_ALBUMS, SEARCH_ARTISTS, MediaContainer, Page, container_uri,
     normalize_raumfeld_album,
 )
+from .confirm import confirm_anlage_removal
 from .theme import ICON_PAUSE, ICON_PLAY, STYLESHEET, PlainLabel, app_icon, set_glyph
 
 DEBOUNCE_MS = 400
+# Nach Play/Pause meldet Raumfeld ein paar Sekunden lang noch den alten Stand (TRANSITIONING zählt als
+# „spielt“). So lange gilt die Anzeige nach dem Klick, außer die Anlage bestätigt vorher.
+TOGGLE_GRACE_S = 8.0
 ROOT = "0"  # Wurzel fremder DLNA-Server
 
 
@@ -73,6 +78,7 @@ class MusicWindow(QWidget):
         self._cover_labels: dict[str, PlainLabel] = {}
         self._now: tuple[str | None, bool] = (None, False)  # (Titel-Kennung, spielt?) im Ziel-Raum
         self._now_path: str | None = None  # Bibliotheks-ID des laufenden Titels (mit Pfad)
+        self._expect: tuple[bool, float] | None = None  # nach eigenem Klick: (spielt?, bis wann)
         self.setWindowTitle(tr("Musik"))
         self.setWindowIcon(app_icon())
         self.setStyleSheet(STYLESHEET)
@@ -492,15 +498,7 @@ class MusicWindow(QWidget):
         self.add_requested.emit(object_id)
 
     def confirm_remove(self, name: str) -> bool:
-        box = QMessageBox(QMessageBox.Question, tr("Teufel-Favoriten"),
-                          tr("Diese Favoriten werden auf der Anlage entfernt – auch in der Teufel-App:\n\n{names}",
-                             names=name), parent=self)
-        box.setTextFormat(Qt.PlainText)  # Namen kommen von der Anlage – nie als HTML auswerten
-        box.setStyleSheet(STYLESHEET)
-        ok = box.addButton(tr("Entfernen"), QMessageBox.AcceptRole)
-        box.addButton(tr("Abbrechen"), QMessageBox.RejectRole)
-        box.exec()
-        return box.clickedButton() is ok
+        return confirm_anlage_removal(self, [name])
 
     def _add_favorite(self, star_name: str, kind: str, container_id: str, start: int, name: str,
                       cover: str | None) -> None:
@@ -570,6 +568,12 @@ class MusicWindow(QWidget):
         queue = room is not None and room.is_queue
         now = (track_key(room.track_id), bool(room.playing)) if queue else (None, False)
         path = room.track_id if queue else None
+        if self._expect is not None:
+            want, until = self._expect
+            if path != self._now_path or now[1] == want or time.monotonic() >= until:
+                self._expect = None  # anderer Titel, bestätigt oder Frist um: die Anlage zählt
+            else:
+                now = (now[0], want)  # noch der alte Stand kurz nach dem Klick
         if now == self._now and path == self._now_path:
             return
         self._now, self._now_path = now, path
@@ -610,10 +614,15 @@ class MusicWindow(QWidget):
         else:
             button.setToolTip(tr("Abspielen"))
 
+    def _toggle_now(self) -> None:
+        """Sofort umschalten; die Anlage bestätigt gleich (bis dahin gilt die neue Anzeige)."""
+        self._now = (self._now[0], not self._now[1])
+        self._expect = (self._now[1], time.monotonic() + TOGGLE_GRACE_S)
+
     def _container_clicked(self, button: QPushButton, start) -> None:
         if self._container_is_current(button):
             self.toggle_requested.emit()  # laufende Musik pausieren/fortsetzen statt neu starten
-            self._now = (self._now[0], not self._now[1])  # sofort umschalten; die Anlage bestätigt gleich
+            self._toggle_now()
             self._restyle_play_buttons()
             return
         start()
@@ -633,8 +642,8 @@ class MusicWindow(QWidget):
     def _track_clicked(self, index: int, button: QPushButton) -> None:
         if self._is_current(button):
             self.toggle_requested.emit()  # laufenden Titel pausieren/fortsetzen statt neu starten
-            self._now = (self._now[0], not self._now[1])  # sofort umschalten; die Anlage bestätigt gleich
-            self._style_track_button(button)
+            self._toggle_now()
+            self._restyle_play_buttons()
             return
         self._play_view(index)
 
