@@ -481,3 +481,52 @@ def test_late_favorite_result_marks_only_matching_star(qtbot):
     assert btn(w, "star:0").text() == "☆"
     w.show_albums()
     assert btn(w, "star:0").text() == "★"
+
+
+# --- Pause beim Künstler-/Album-Knopf (2.6.1) ---------------------------------
+def _playing(track_id, playing=True, udn="uuid:bad"):
+    from deskremote.core.anlage import RoomState
+    return RoomState(udn, "Bad", "uuid:z", "ACTIVE", playing, None, 30, False, is_queue=True, track_id=track_id)
+
+
+def test_artist_play_button_shows_pause_while_artist_plays(qtbot):
+    from deskremote.ui.theme import ICON_PAUSE, ICON_PLAY, glyph_of
+    w, _, _ = window(qtbot)
+    w.show_artists()
+    b = btn(w, "play:0")
+    assert glyph_of(b) == ICON_PLAY
+    w.set_state([_playing("0/My Music/Artists/X/AllTracks/abc123")])
+    assert glyph_of(b) == ICON_PAUSE
+    w.set_state([_playing("0/My Music/Artists/X/AllTracks/abc123", playing=False)])
+    assert glyph_of(b) == ICON_PLAY
+    w.set_state([_playing("0/My Music/Artists/Y/AllTracks/abc123")])  # anderer Künstler
+    assert glyph_of(b) == ICON_PLAY
+
+
+def test_artist_play_click_pauses_instead_of_restarting(qtbot):
+    from deskremote.ui.theme import ICON_PLAY, glyph_of
+    ms = FakeMS()
+    w, _, _ = window(qtbot, [ms])
+    w.show_artists()
+    w.set_state([_playing("0/My Music/Artists/X/AllTracks/abc123")])
+    before = list(ms.calls)
+    with qtbot.waitSignal(w.toggle_requested):
+        qtbot.mouseClick(btn(w, "play:0"), Qt.LeftButton)
+    assert ms.calls == before  # nichts neu gestartet
+    assert glyph_of(btn(w, "play:0")) == ICON_PLAY  # sofort umgeschaltet, die Anlage bestätigt
+
+
+def test_album_play_button_shows_pause_also_via_other_path(qtbot):
+    from deskremote.ui.theme import ICON_PAUSE, glyph_of
+    w, _, _ = window(qtbot)  # Albenliste: 0/My Music/Albums/Naked Lunch+Album%2001
+    w.set_state([_playing("0/My Music/Artists/X/Naked Lunch+Album%2001/t1")])  # über den Künstler gestartet
+    assert glyph_of(btn(w, "play:0")) == ICON_PAUSE
+    assert glyph_of(btn(w, "play:1")) != ICON_PAUSE
+
+
+def test_container_pause_only_for_target_room(qtbot):
+    from deskremote.ui.theme import ICON_PLAY, glyph_of
+    w, _, _ = window(qtbot)
+    w.show_artists()
+    w.set_state([_playing("0/My Music/Artists/X/AllTracks/abc123", udn="uuid:kueche")])
+    assert glyph_of(btn(w, "play:0")) == ICON_PLAY

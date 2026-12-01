@@ -71,6 +71,7 @@ class MusicWindow(QWidget):
         self._loading = False
         self._cover_labels: dict[str, PlainLabel] = {}
         self._now: tuple[str | None, bool] = (None, False)  # (Titel-Kennung, spielt?) im Ziel-Raum
+        self._now_path: str | None = None  # Bibliotheks-ID des laufenden Titels (mit Pfad)
         self.setWindowTitle(tr("Musik"))
         self.setWindowIcon(app_icon())
         self.setStyleSheet(STYLESHEET)
@@ -370,12 +371,14 @@ class MusicWindow(QWidget):
                 play.setProperty("round", True)
                 play.setProperty("icon_btn", True)
                 set_glyph(play, ICON_PLAY)
+                play.setProperty("container_id", item.id)
+                play.setProperty("container_kind", item.kind)
                 if artist_play:
-                    play.setToolTip(tr("Alle Titel im Zufallsmodus"))
-                    play.clicked.connect(lambda _=False, c=item: self._play_artist(c))
+                    start = lambda c=item: self._play_artist(c)  # noqa: E731
                 else:
-                    play.setToolTip(tr("Abspielen"))
-                    play.clicked.connect(lambda _=False, c=item: self._play_container(c, 0))
+                    start = lambda c=item: self._play_container(c, 0)  # noqa: E731
+                play.clicked.connect(lambda _=False, b=play, f=start: self._container_clicked(b, f))
+                self._style_container_button(play)
                 lay.addWidget(play)
             if item.kind in ("album", "artist") and self._raumfeld_source():
                 lay.addWidget(self._container_star(index, item))
@@ -532,13 +535,56 @@ class MusicWindow(QWidget):
         """Zustand der Anlage: beim Titel, der im Ziel-Raum läuft, Pause statt Play zeigen."""
         target = self.target()
         room = next((r for r in rooms if r.udn == target), None)
-        now = (track_key(room.track_id), bool(room.playing)) if room is not None and room.is_queue else (None, False)
-        if now == self._now:
+        queue = room is not None and room.is_queue
+        now = (track_key(room.track_id), bool(room.playing)) if queue else (None, False)
+        path = room.track_id if queue else None
+        if now == self._now and path == self._now_path:
             return
-        self._now = now
+        self._now, self._now_path = now, path
+        self._restyle_play_buttons()
+
+    def _restyle_play_buttons(self) -> None:
         for b in self.findChildren(QPushButton):
             if b.property("track_key") is not None:
                 self._style_track_button(b)
+            elif b.property("container_id"):
+                self._style_container_button(b)
+
+    def _container_is_current(self, button: QPushButton) -> bool:
+        """Läuft im Ziel-Raum Musik, die über diesen Künstler-/Album-Knopf gestartet wurde?
+
+        Die Anlage meldet den Titel mit Pfad: …/Artists/X/AllTracks/<id> (Künstler, alle Titel)
+        bzw. …/Albums/A+B/<id> oder …/Artists/X/A+B/<id> (Album, unter zwei Pfaden).
+        """
+        path, cid = self._now_path, button.property("container_id")
+        if not path or not cid:
+            return False
+        if button.property("container_kind") == "artist":
+            return path.startswith(f"{cid}/AllTracks/")
+        parent = path.rsplit("/", 1)[0]
+        if parent == cid:
+            return True
+        tail = cid.rsplit("/", 1)[-1]
+        return (cid.startswith("0/My Music/") and parent.startswith("0/My Music/") and "+" in tail
+                and parent.rsplit("/", 1)[-1] == tail)
+
+    def _style_container_button(self, button: QPushButton) -> None:
+        current, playing = self._container_is_current(button), self._now[1]
+        set_glyph(button, ICON_PAUSE if current and playing else ICON_PLAY)
+        if current:
+            button.setToolTip(tr("Pause") if playing else tr("Weiterspielen"))
+        elif button.property("container_kind") == "artist":
+            button.setToolTip(tr("Alle Titel im Zufallsmodus"))
+        else:
+            button.setToolTip(tr("Abspielen"))
+
+    def _container_clicked(self, button: QPushButton, start) -> None:
+        if self._container_is_current(button):
+            self.toggle_requested.emit()  # laufende Musik pausieren/fortsetzen statt neu starten
+            self._now = (self._now[0], not self._now[1])  # sofort umschalten; die Anlage bestätigt gleich
+            self._restyle_play_buttons()
+            return
+        start()
 
     def _is_current(self, button: QPushButton) -> bool:
         key = button.property("track_key")
