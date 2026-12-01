@@ -12,14 +12,16 @@ def _image(icon):
 
 
 def test_menubar_icon_mac_is_mask(monkeypatch, qtbot):
+    """Variante B: gefüllte Kachel wie unter Windows, Lautsprecher ausgespart, einfarbig."""
     monkeypatch.setattr("sys.platform", "darwin")
     on, off = menubar_icon(True), menubar_icon(False)
     assert on.isMask() and off.isMask()
     img = _image(on)
+    assert img.pixelColor(0, 0).alpha() == 0  # abgerundete Ecke
+    assert img.pixelColor(58, 8).alpha() == 255  # Kachel
+    assert img.pixelColor(28, 32).alpha() == 0  # Lautsprecher ausgespart
     assert img.pixelColor(51, 51) != QColor(RED)  # kein roter Punkt
-    assert img.pixelColor(2, 2).alpha() == 0  # keine Kachel
-    assert max(img.pixelColor(x, 32).alpha() for x in range(64)) == 255
-    assert max(_image(off).pixelColor(x, 32).alpha() for x in range(64)) < 255  # offline halb durchsichtig
+    assert _image(off).pixelColor(58, 8).alpha() < 255  # offline halb durchsichtig
 
 
 def test_menubar_icon_windows_is_tray_icon(monkeypatch, qtbot):

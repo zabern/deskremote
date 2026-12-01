@@ -330,7 +330,8 @@ def tray_icon(online: bool, px: int = 64) -> QIcon:
 def menubar_icon(online: bool) -> QIcon:
     """Symbol im Infobereich: Windows die Kachel, der Mac ein einfarbiges Vorlagenbild.
 
-    Auf dem Mac färbt das System das Bild passend zur hellen oder dunklen Menüleiste ein;
+    Auf dem Mac: dieselbe Kachel wie unter Windows, gefüllt, der Lautsprecher ausgespart.
+    Das System färbt das Bild passend zur hellen oder dunklen Menüleiste ein;
     „Anlage nicht erreichbar“ zeigt dasselbe Symbol halb durchsichtig.
     """
     if sys.platform != "darwin":
@@ -340,7 +341,11 @@ def menubar_icon(online: bool) -> QIcon:
     pix.fill(Qt.transparent)
     p = QPainter(pix)
     p.setRenderHint(QPainter.Antialiasing)
-    _draw_speaker(p, QColor(0, 0, 0, 255 if online else 110))
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(0, 0, 0, 255 if online else 110))
+    p.drawRoundedRect(QRectF(0, 0, size, size), 14, 14)
+    p.setCompositionMode(QPainter.CompositionMode_Clear)  # Lautsprecher aus der Kachel stanzen
+    _draw_speaker(p, QColor(0, 0, 0))
     p.end()
     icon = QIcon(pix)
     icon.setIsMask(True)
