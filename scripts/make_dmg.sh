@@ -1,13 +1,13 @@
 #!/bin/bash
-# Packt dist/DeskRemote.app in dist/DeskRemote-mac-<arch>.dmg (mit Verknüpfung zu „Programme“)
+# Packt dist/DeskRemote.app in dist/DeskRemote-mac-<Bezeichnung>.dmg (mit Verknüpfung zu „Programme“)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-ARCH="${1:?Architektur angeben, z. B. arm64 oder x86_64}"
+LABEL="${1:?Bezeichnung angeben, z. B. AppleSilicon oder Intel}"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 cp -R dist/DeskRemote.app "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-OUT="dist/DeskRemote-mac-$ARCH.dmg"
+OUT="dist/DeskRemote-mac-$LABEL.dmg"
 rm -f "$OUT"
 hdiutil create -quiet -volname DeskRemote -srcfolder "$STAGE" -format UDZO "$OUT"
 echo "$OUT"
