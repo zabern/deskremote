@@ -64,3 +64,41 @@ def test_mac_manager_facade(qtbot):
     assert mgr.register(cfg) == []
     assert mgr.nativeEventFilter(b"mac_generic_NSEvent", 0) == (False, 0)
     mgr.unregister_all()
+
+
+QWERTZ = {"z": 0x10, "y": 0x06, "p": 0x23}
+
+
+def test_mac_parse_uses_keyboard_layout():
+    """Deutsche/österreichische Tastatur: beschriftetes Z liegt dort, wo US das Y hat."""
+    assert parse_hotkey_mac("Meta+Alt+Z", QWERTZ) == (CONTROL | OPTION, 0x10)
+    assert parse_hotkey_mac("Meta+Alt+Y", QWERTZ) == (CONTROL | OPTION, 0x06)
+
+
+def test_mac_parse_layout_fallback_and_named_keys():
+    assert parse_hotkey_mac("Meta+Alt+A", QWERTZ)[1] == 0x00  # nicht in der Tabelle → US-Position
+    assert parse_hotkey_mac("Meta+Alt+Up", {"up": 0x01})[1] == 0x7E  # benannte Tasten nie umgedeutet
+    assert parse_hotkey_mac("Meta+Alt+1", {})[1] == 0x12
+
+
+@mac_only
+def test_layout_keys_covers_letters_and_digits():
+    from deskremote.ui.hotkeys_mac import layout_keys
+    keys = layout_keys()
+    assert set("abcdefghijklmnopqrstuvwxyz") <= set(keys)
+    assert keys["p"] == 0x23  # P liegt auf US, QWERTZ und AZERTY an derselben Stelle
+
+
+@mac_only
+def test_register_uses_current_layout(qtbot, monkeypatch):
+    from deskremote.ui import hotkeys_mac
+    seen = []
+    real = hotkeys_mac.parse_hotkey_mac
+    monkeypatch.setattr(hotkeys_mac, "layout_keys", lambda: QWERTZ)
+    monkeypatch.setattr(hotkeys_mac, "parse_hotkey_mac", lambda s, layout=None: seen.append(layout) or real(s, layout))
+    mgr = hotkeys_mac.MacHotkeys(lambda name: None)
+    cfg = default_config()
+    cfg.hotkeys = {"favorite_1": "Meta+Alt+Shift+F10"}
+    mgr.register(cfg)
+    mgr.unregister_all()
+    assert seen == [QWERTZ]

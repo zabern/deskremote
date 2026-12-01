@@ -36,8 +36,12 @@ _KEYS = {
 }
 
 
-def parse_hotkey_mac(s: str) -> tuple[int, int]:
-    """„Meta+Alt+P“ → (Carbon-Modifier, kVK-Code). Gleiche Fehlerfälle wie parse_hotkey."""
+def parse_hotkey_mac(s: str, layout: dict[str, int] | None = None) -> tuple[int, int]:
+    """„Meta+Alt+P“ → (Carbon-Modifier, kVK-Code). Gleiche Fehlerfälle wie parse_hotkey.
+
+    ``layout`` ordnet Buchstaben und Ziffern der aktuellen Tastaturbelegung zu (layout_keys);
+    sonst gilt die Position auf der US-Tastatur – auf QWERTZ wären Y und Z vertauscht.
+    """
     parts = [p.strip().lower() for p in s.split("+")]
     if not s.strip() or any(not p for p in parts):
         raise ValueError(f"Ungültiges Tastenkürzel: {s!r}")
@@ -45,6 +49,8 @@ def parse_hotkey_mac(s: str) -> tuple[int, int]:
     for p in parts:
         if p in _MODS:
             mods |= _MODS[p]
+        elif len(p) == 1 and layout and p in layout:
+            keys.append(layout[p])
         elif p in _KEYS:
             keys.append(_KEYS[p])
         else:
@@ -52,6 +58,57 @@ def parse_hotkey_mac(s: str) -> tuple[int, int]:
     if len(keys) != 1:
         raise ValueError(f"Genau eine Taste nötig: {s!r}")
     return mods, keys[0]
+
+
+def layout_keys() -> dict[str, int]:
+    """Buchstaben und Ziffern → Tastencode in der gerade eingestellten Tastaturbelegung.
+
+    Fragt macOS (UCKeyTranslate), welches Zeichen jede Taste ohne Umschalttaste liefert.
+    Bei Fehlern leer – dann gilt die US-Position.
+    """
+    if sys.platform != "darwin":
+        return {}
+    try:
+        carbon = ctypes.cdll.LoadLibrary("/System/Library/Frameworks/Carbon.framework/Carbon")
+        cf = ctypes.cdll.LoadLibrary("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+        carbon.TISCopyCurrentKeyboardLayoutInputSource.restype = c_void_p
+        carbon.TISGetInputSourceProperty.restype = c_void_p
+        carbon.TISGetInputSourceProperty.argtypes = [c_void_p, c_void_p]
+        carbon.LMGetKbdType.restype = ctypes.c_uint8
+        carbon.UCKeyTranslate.restype = c_int32
+        carbon.UCKeyTranslate.argtypes = [c_void_p, ctypes.c_uint16, ctypes.c_uint16, c_uint32, c_uint32, c_uint32,
+                                          POINTER(c_uint32), ctypes.c_ulong, POINTER(ctypes.c_ulong),
+                                          POINTER(ctypes.c_uint16)]
+        cf.CFDataGetBytePtr.restype = c_void_p
+        cf.CFDataGetBytePtr.argtypes = [c_void_p]
+        cf.CFRelease.argtypes = [c_void_p]
+        prop = c_void_p.in_dll(carbon, "kTISPropertyUnicodeKeyLayoutData")
+        source = carbon.TISCopyCurrentKeyboardLayoutInputSource()
+        if not source:
+            return {}
+        try:
+            data = carbon.TISGetInputSourceProperty(source, prop)
+            if not data:
+                return {}
+            uc_layout = cf.CFDataGetBytePtr(data)
+            kbd_type = carbon.LMGetKbdType()
+            result: dict[str, int] = {}
+            for code in range(128):
+                dead = c_uint32(0)
+                length = ctypes.c_ulong(0)
+                buf = (ctypes.c_uint16 * 4)()
+                # 3 = kUCKeyActionDisplay, Option 1 = kUCKeyTranslateNoDeadKeysMask
+                if carbon.UCKeyTranslate(uc_layout, code, 3, 0, kbd_type, 1, byref(dead), 4, byref(length),
+                                         buf) != 0 or length.value != 1:
+                    continue
+                char = chr(buf[0]).lower()
+                if (char.isascii() and char.isalnum()) and char not in result:
+                    result[char] = code
+            return result
+        finally:
+            cf.CFRelease(source)
+    except (OSError, AttributeError, ValueError):
+        return {}
 
 
 def _fourcc(code: bytes) -> int:
@@ -112,11 +169,12 @@ class MacHotkeys:
             return list(cfg.hotkeys)
         failed: list[str] = []
         target = self._lib.GetApplicationEventTarget()
+        layout = layout_keys()  # Buchstaben nach Beschriftung, nicht nach US-Position
         for i, (name, seq) in enumerate(sorted(cfg.hotkeys.items()), start=1):
             if not seq:
                 continue
             try:
-                mods, key = parse_hotkey_mac(seq)
+                mods, key = parse_hotkey_mac(seq, layout)
             except ValueError:
                 failed.append(name)
                 continue
