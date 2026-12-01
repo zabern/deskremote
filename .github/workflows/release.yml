@@ -2,10 +2,13 @@ name: Release
 
 # Tag vX.Y.Z → Tests auf Windows und macOS, dann exe und dmg bauen und als ENTWURF ans
 # GitHub-Release hängen. Veröffentlicht wird von Hand nach dem Probestart.
-# Von Hand gestartet (workflow_dispatch): nur bauen, Dateien als Artefakte – kein Release, kein Tag.
+# Pull Request nach main oder von Hand gestartet: nur bauen, Dateien als Artefakte zum
+# Ausprobieren – kein Release, kein Tag.
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

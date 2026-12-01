@@ -14,9 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
+    # Windows testet auf der normalen Darstellung (offscreen kennt dort die Windows-Schriften nicht);
+    # den Mac stellt tests/conftest.py auf offscreen mit 72 dpi.
     runs-on: ${{ matrix.os }}
-    env:
-      QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
