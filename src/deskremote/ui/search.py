@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPushButton, QScrollArea, 
 
 from ..core.config import Config, Favorite
 from ..i18n import tr
-from .theme import app_icon, PlainLabel, ICON_PLAY, STYLESHEET
+from .theme import app_icon, PlainLabel, ICON_PLAY, STYLESHEET, set_glyph
 
 DEBOUNCE_MS = 400
 
@@ -122,10 +122,11 @@ class SearchWindow(QWidget):
         lay.setContentsMargins(4, 2, 4, 2)
         name = PlainLabel(hit.name)
         name.setObjectName(f"name:{i}")
-        play = QPushButton(ICON_PLAY)
+        play = QPushButton()
         play.setObjectName(f"play:{i}")
         play.setProperty("round", True)
         play.setProperty("icon_btn", True)
+        set_glyph(play, ICON_PLAY)
         play.setToolTip(tr("Im Ziel-Raum abspielen"))
         play.clicked.connect(lambda _=False, f=hit: self.play.emit(f))
         star = QPushButton("★" if hit.target in self._targets() else "☆")

@@ -1,3 +1,4 @@
+import pytest
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -232,6 +233,8 @@ def test_short_first_page_keeps_loading_without_scrollbar(qtbot):
     w, _, _ = window(qtbot, [ms])
     w.resize(560, 4000)
     w.show()
+    if w.height() < 4000:  # kleiner Bildschirm (z. B. CI-Rechner) kürzt das Fenster → Voraussetzung fehlt
+        pytest.skip("Bildschirm zu klein für ein 4000 px hohes Fenster")
     qtbot.waitUntil(lambda: ("browse", ALBUMS, 20) in ms.calls, timeout=2000)
 
 

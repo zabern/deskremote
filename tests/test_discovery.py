@@ -76,3 +76,50 @@ def test_reachable_requires_real_zone_config(monkeypatch):
     monkeypatch.setattr(discovery, "ssdp_search", lambda timeout: None)
     client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, text="<html>zoneConfig</html>")))
     assert discover_host("http://192.168.0.176:47365", client) is None
+
+
+class _FakeSock:
+    created = 0
+
+    def __init__(self, *a, **k):
+        _FakeSock.created += 1
+
+    def connect(self, addr):
+        assert addr == discovery._SSDP_ADDR  # nur Route nachschlagen, nichts senden
+
+    def getsockname(self):
+        return ("192.168.0.30", 5000)
+
+    def close(self):
+        pass
+
+
+def test_local_ipv4_mac_uses_route_address(monkeypatch):
+    monkeypatch.setattr("sys.platform", "darwin")
+    monkeypatch.setattr(discovery.socket, "getaddrinfo", lambda *a, **k: [(2, 2, 17, "", ("127.0.0.1", 0))])
+    monkeypatch.setattr(discovery.socket, "socket", _FakeSock)
+    assert discovery._local_ipv4() == ["192.168.0.30"]
+
+
+def test_local_ipv4_mac_merges_and_survives_errors(monkeypatch):
+    monkeypatch.setattr("sys.platform", "darwin")
+    monkeypatch.setattr(discovery.socket, "getaddrinfo",
+                        lambda *a, **k: [(2, 2, 17, "", ("192.168.0.30", 0)), (2, 2, 17, "", ("10.0.0.5", 0))])
+    monkeypatch.setattr(discovery.socket, "socket", _FakeSock)
+    assert discovery._local_ipv4() == ["10.0.0.5", "192.168.0.30"]
+
+    class Broken(_FakeSock):
+        def connect(self, addr):
+            raise OSError("kein Netz")
+
+    monkeypatch.setattr(discovery.socket, "socket", Broken)
+    assert discovery._local_ipv4() == ["10.0.0.5", "192.168.0.30"]
+
+
+def test_local_ipv4_windows_unchanged(monkeypatch):
+    monkeypatch.setattr("sys.platform", "win32")
+    monkeypatch.setattr(discovery.socket, "getaddrinfo", lambda *a, **k: [(2, 2, 17, "", ("192.168.0.30", 0))])
+    _FakeSock.created = 0
+    monkeypatch.setattr(discovery.socket, "socket", _FakeSock)
+    assert discovery._local_ipv4() == ["192.168.0.30"]
+    assert _FakeSock.created == 0

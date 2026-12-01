@@ -1,4 +1,4 @@
-"""Globale Tastenkürzel über die Windows-API (RegisterHotKey / WM_HOTKEY)."""
+"""Globale Tastenkürzel: Windows über RegisterHotKey / WM_HOTKEY, der Mac über hotkeys_mac (Carbon)."""
 
 from __future__ import annotations
 
@@ -67,9 +67,15 @@ class HotkeyManager(QAbstractNativeEventFilter):
         self.on_hotkey = on_hotkey
         self._ids: dict[int, str] = {}
         self._user32 = ctypes.windll.user32 if sys.platform == "win32" else None
+        self._mac = None
+        if sys.platform == "darwin":
+            from .hotkeys_mac import MacHotkeys
+            self._mac = MacHotkeys(on_hotkey)
 
     def register(self, cfg: Config) -> list[str]:
         """Registriert alle Kürzel; liefert die Namen, die nicht registriert werden konnten."""
+        if self._mac is not None:
+            return self._mac.register(cfg)
         self.unregister_all()
         failed: list[str] = []
         if self._user32 is None:
@@ -89,6 +95,8 @@ class HotkeyManager(QAbstractNativeEventFilter):
         return failed
 
     def unregister_all(self) -> None:
+        if self._mac is not None:
+            self._mac.unregister_all()
         if self._user32 is not None:
             for i in self._ids:
                 self._user32.UnregisterHotKey(None, i)

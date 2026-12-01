@@ -1,15 +1,17 @@
-"""Einstellungen und Favoriten, gespeichert als JSON unter %APPDATA%\\DeskRemote."""
+"""Einstellungen und Favoriten, gespeichert als JSON (Ort siehe core.paths)."""
 
 from __future__ import annotations
 
 import json
 import os
 import re
+import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from ..i18n import LANGUAGES, system_language
+from . import paths
 
 
 MUSIC_KINDS = ("album", "track", "artist")
@@ -132,15 +134,21 @@ def _default_favorites() -> list[Favorite]:
     ]
 
 
-def _default_hotkeys() -> dict[str, str]:
+def _default_hotkeys(platform: str | None = None) -> dict[str, str]:
+    if (platform or sys.platform) == "darwin":
+        # Qt-Schreibweise auf dem Mac: „Meta“ = ⌃, „Ctrl“ wäre ⌘. ⌃⌥Leertaste belegt macOS
+        # (Eingabequelle wechseln), daher ⌃⌥P für Play/Pause.
+        mod, play = "Meta+Alt+", "Meta+Alt+P"
+    else:
+        mod, play = "Ctrl+Alt+", "Ctrl+Alt+Space"
     return {
-        "volume_up": "Ctrl+Alt+Up",
-        "volume_down": "Ctrl+Alt+Down",
-        "play_pause": "Ctrl+Alt+Space",
-        "favorite_1": "Ctrl+Alt+1",
-        "favorite_2": "Ctrl+Alt+2",
-        "favorite_3": "Ctrl+Alt+3",
-        "standby": "Ctrl+Alt+0",
+        "volume_up": mod + "Up",
+        "volume_down": mod + "Down",
+        "play_pause": play,
+        "favorite_1": mod + "1",
+        "favorite_2": mod + "2",
+        "favorite_3": mod + "3",
+        "standby": mod + "0",
     }
 
 
@@ -180,12 +188,13 @@ def default_config() -> Config:
 
 
 def config_path() -> Path:
-    base = os.environ.get("APPDATA") or str(Path.home())
-    return Path(base) / "DeskRemote" / "config.json"
+    return paths.data_dir() / "config.json"
 
 
 def _take_over_old_config(new: Path) -> None:
-    """Früherer Name „DeskRemote“: vorhandene Einstellungen einmalig übernehmen (alte Datei bleibt)."""
+    """Früherer Name „RaumfeldDesk“: vorhandene Einstellungen einmalig übernehmen (alte Datei bleibt)."""
+    if sys.platform != "win32":
+        return  # den alten Namen gab es nur unter Windows
     old = new.parent.parent / "RaumfeldDesk" / "config.json"
     if new.exists() or not old.exists():
         return

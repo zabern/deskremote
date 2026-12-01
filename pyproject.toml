@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "deskremote"
-version = "2.5.0"
-description = "Inoffizielle Windows-Tray-Fernbedienung für Teufel Raumfeld"
+version = "2.6.0"
+description = "Inoffizielle Fernbedienung für Teufel Raumfeld – Windows-Tray und macOS-Menüleiste"
 license = { text = "MIT" }
 readme = "README.md"
 authors = [{ name = "zabern" }]

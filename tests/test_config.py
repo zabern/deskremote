@@ -15,7 +15,8 @@ def test_default_favorites():
     ]
 
 
-def test_default_hotkeys():
+def test_default_hotkeys(monkeypatch):
+    monkeypatch.setattr("sys.platform", "win32")
     cfg = default_config()
     assert cfg.hotkeys["volume_up"] == "Ctrl+Alt+Up"
     assert cfg.hotkeys["volume_down"] == "Ctrl+Alt+Down"
@@ -173,6 +174,7 @@ def test_absurd_artist_count_rejected(tmp_path):
 def test_old_deskremote_config_is_taken_over(tmp_path, monkeypatch):
     """Umbenennung in DeskRemote: vorhandene Einstellungen aus %APPDATA%/RaumfeldDesk übernehmen."""
     from deskremote.core.config import config_path
+    monkeypatch.setattr("sys.platform", "win32")
     monkeypatch.setenv("APPDATA", str(tmp_path))
     old = tmp_path / "RaumfeldDesk" / "config.json"
     old.parent.mkdir()
@@ -186,6 +188,7 @@ def test_old_deskremote_config_is_taken_over(tmp_path, monkeypatch):
 
 
 def test_new_config_wins_over_old(tmp_path, monkeypatch):
+    monkeypatch.setattr("sys.platform", "win32")
     monkeypatch.setenv("APPDATA", str(tmp_path))
     for folder, title in (("RaumfeldDesk", "Alt"), ("DeskRemote", "Neu")):
         (tmp_path / folder).mkdir()
@@ -193,3 +196,23 @@ def test_new_config_wins_over_old(tmp_path, monkeypatch):
         cfg.title = title
         save_config(cfg, tmp_path / folder / "config.json")
     assert load_config().title == "Neu"
+
+
+def test_default_hotkeys_mac():
+    from deskremote.core.config import _default_hotkeys
+    assert _default_hotkeys("darwin") == {
+        "volume_up": "Meta+Alt+Up", "volume_down": "Meta+Alt+Down", "play_pause": "Meta+Alt+P",
+        "favorite_1": "Meta+Alt+1", "favorite_2": "Meta+Alt+2", "favorite_3": "Meta+Alt+3",
+        "standby": "Meta+Alt+0",
+    }
+
+
+def test_default_hotkeys_windows_unchanged():
+    from deskremote.core.config import _default_hotkeys
+    assert _default_hotkeys("win32")["play_pause"] == "Ctrl+Alt+Space"
+    assert _default_hotkeys("win32")["favorite_1"] == "Ctrl+Alt+1"
+
+
+def test_mac_default_config_uses_mac_hotkeys(monkeypatch):
+    monkeypatch.setattr("sys.platform", "darwin")
+    assert default_config().hotkeys["play_pause"] == "Meta+Alt+P"
