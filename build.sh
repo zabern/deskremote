@@ -10,5 +10,5 @@ PY="${PYTHON:-.venv-mac/bin/python}"
 if [ -z "${DMG_LABEL:-}" ]; then
   if [ "$(uname -m)" = "arm64" ]; then DMG_LABEL=AppleSilicon; else DMG_LABEL=Intel; fi
 fi
-scripts/make_dmg.sh "$DMG_LABEL"
+bash scripts/make_dmg.sh "$DMG_LABEL"
 du -sh dist/DeskRemote.app "dist/DeskRemote-mac-$DMG_LABEL.dmg"

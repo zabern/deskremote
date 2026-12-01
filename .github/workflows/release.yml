@@ -60,7 +60,7 @@ jobs:
         env:
           PYTHON: python
           DMG_LABEL: ${{ matrix.label }}
-        run: ./build.sh
+        run: bash build.sh
       - name: Kein SVG im Bundle
         run: test -z "$(find dist/DeskRemote.app -iname '*svg*')"
       - uses: actions/upload-artifact@v4
