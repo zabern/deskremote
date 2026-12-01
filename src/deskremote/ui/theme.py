@@ -299,13 +299,17 @@ def _draw_speaker(p: QPainter, fg: QColor) -> None:
     p.drawArc(QRectF(30, 14, 24, 36), -50 * 16, 100 * 16)
 
 
-def tray_icon(online: bool) -> QIcon:
-    """Schlichtes Lautsprecher-Symbol mit Schallwellen; online mit rotem Punkt, offline grau."""
+def tray_icon(online: bool, px: int = 64) -> QIcon:
+    """Schlichtes Lautsprecher-Symbol mit Schallwellen; online mit rotem Punkt, offline grau.
+
+    Gezeichnet wird auf 64×64; ``px`` skaliert das (z. B. 1024 für das Mac-App-Symbol).
+    """
     size = 64
-    pix = QPixmap(size, size)
+    pix = QPixmap(px, px)
     pix.fill(Qt.transparent)
     p = QPainter(pix)
     p.setRenderHint(QPainter.Antialiasing)
+    p.scale(px / size, px / size)
     p.setBrush(QColor(BLACK))
     p.setPen(Qt.NoPen)
     p.drawRoundedRect(QRectF(0, 0, size, size), 14, 14)

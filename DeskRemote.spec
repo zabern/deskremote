@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Build-Datei für dist\DeskRemote.exe (aufgerufen von build.ps1).
+# Build-Datei für dist\DeskRemote.exe (Windows, build.ps1) und dist/DeskRemote.app (macOS, build.sh).
 #
 # Schlank: DeskRemote nutzt nur QtCore, QtGui, QtWidgets.
 # Bewusst OHNE SVG: SVG-Bilder können fremde Dateien nachladen, auch \\host\… per SMB → NTLM-Leak
@@ -7,6 +7,12 @@
 # PyInstaller packt sonst große Teile von Qt mit ein (Software-OpenGL, QML/Quick, PDF,
 # Übersetzungen, Qt-Netzwerk samt eigener OpenSSL) – die werden hier ausgefiltert.
 # Fehlt nach einer PySide6-Aktualisierung etwas, merkt man es beim Start bzw. an fehlenden Bildern.
+import sys
+
+sys.path.insert(0, "src")
+from deskremote import __version__  # noqa: E402
+
+MAC = sys.platform == "darwin"
 
 QT_MODULES_UNUSED = [
     "PySide6.QtNetwork", "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtOpenGL", "PySide6.QtPdf",
@@ -31,10 +37,25 @@ DROP = [
     "pyside6\\qtnetwork.pyd",
 ]
 
+# dasselbe für den Mac: Qt liegt dort als Frameworks und lib*.dylib-Plugins
+DROP_MAC = [
+    "qtsvg", "libqsvg", "libqsvgicon", "qtqml", "qtquick", "qtpdf", "qtnetwork", "qtopengl",
+    "qtvirtualkeyboard",  # QtDBus nicht: QtGui hängt auf dem Mac davon ab
+    "/translations/", "/plugins/tls/", "/plugins/networkinformation/", "/plugins/platforminputcontexts/",
+    "/plugins/generic/",
+    "libqpdf", "libqtiff", "libqtga", "libqwbmp", "libqicns", "libqmacheif", "libqmacjp2",
+    "platforms/libqminimal", "platforms/libqoffscreen",
+]
+
 
 def keep(entry):
     name = entry[0].replace("/", "\\").lower()
     return not any(d in name for d in DROP)
+
+
+def keep_mac(entry):
+    name = entry[0].replace("\\", "/").lower()
+    return not any(d in name for d in DROP_MAC)
 
 
 a = Analysis(
@@ -50,28 +71,65 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
-a.binaries = [b for b in a.binaries if keep(b)]
-a.datas = [d for d in a.datas if keep(d)]
+a.binaries = [b for b in a.binaries if (keep_mac(b) if MAC else keep(b))]
+a.datas = [d for d in a.datas if (keep_mac(d) if MAC else keep(d))]
 pyz = PYZ(a.pure)
 
-exe = EXE(
-    pyz,
-    a.scripts,
-    a.binaries,
-    a.datas,
-    [],
-    name='DeskRemote',
-    debug=False,
-    bootloader_ignore_signals=False,
-    strip=False,
-    upx=False,
-    upx_exclude=[],
-    runtime_tmpdir=None,
-    console=False,
-    disable_windowed_traceback=False,
-    argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
-    icon=['assets/icon.ico'],
-)
+if not MAC:
+    exe = EXE(
+        pyz,
+        a.scripts,
+        a.binaries,
+        a.datas,
+        [],
+        name='DeskRemote',
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=False,
+        upx_exclude=[],
+        runtime_tmpdir=None,
+        console=False,
+        disable_windowed_traceback=False,
+        argv_emulation=False,
+        target_arch=None,
+        codesign_identity=None,
+        entitlements_file=None,
+        icon=['assets/icon.ico'],
+    )
+else:
+    exe = EXE(
+        pyz,
+        a.scripts,
+        [],
+        exclude_binaries=True,
+        name='DeskRemote',
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=False,
+        console=False,
+        argv_emulation=False,
+        target_arch=None,
+        codesign_identity=None,  # unsigniert; PyInstaller signiert ad hoc (Apple Silicon braucht das)
+        entitlements_file=None,
+    )
+    coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='DeskRemote')
+    app = BUNDLE(
+        coll,
+        name='DeskRemote.app',
+        icon='assets/icon.icns',
+        bundle_identifier='io.github.zabern.deskremote',
+        version=__version__,
+        info_plist={
+            'CFBundleName': 'DeskRemote',
+            'CFBundleDisplayName': 'DeskRemote',
+            'CFBundleShortVersionString': __version__,
+            'CFBundleVersion': __version__,
+            'LSUIElement': True,  # nur Menüleiste, kein Dock-Symbol
+            'NSHighResolutionCapable': True,
+            'NSAppSleepDisabled': True,  # App Nap bremst sonst Kürzel und Abfragen im Hintergrund
+            'NSLocalNetworkUsageDescription': 'DeskRemote sucht die Teufel-Anlage im Heimnetz.',
+            'LSMinimumSystemVersion': '13.0',
+        },
+    )
