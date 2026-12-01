@@ -173,6 +173,7 @@ def test_absurd_artist_count_rejected(tmp_path):
 def test_old_deskremote_config_is_taken_over(tmp_path, monkeypatch):
     """Umbenennung in DeskRemote: vorhandene Einstellungen aus %APPDATA%/RaumfeldDesk übernehmen."""
     from deskremote.core.config import config_path
+    monkeypatch.setattr("sys.platform", "win32")
     monkeypatch.setenv("APPDATA", str(tmp_path))
     old = tmp_path / "RaumfeldDesk" / "config.json"
     old.parent.mkdir()
@@ -186,6 +187,7 @@ def test_old_deskremote_config_is_taken_over(tmp_path, monkeypatch):
 
 
 def test_new_config_wins_over_old(tmp_path, monkeypatch):
+    monkeypatch.setattr("sys.platform", "win32")
     monkeypatch.setenv("APPDATA", str(tmp_path))
     for folder, title in (("RaumfeldDesk", "Alt"), ("DeskRemote", "Neu")):
         (tmp_path / folder).mkdir()

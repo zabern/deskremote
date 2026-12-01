@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import logging
-import os
 from logging.handlers import RotatingFileHandler
 import re
 from pathlib import Path
 
+from .core.paths import log_dir
 from .core.text import clean_text
 
 LOGGER_NAME = "deskremote"
@@ -19,8 +19,7 @@ QUIET_ACTIONS = {
 
 
 def default_log_path() -> Path:
-    base = os.environ.get("APPDATA") or str(Path.home())
-    return Path(base) / "DeskRemote" / "deskremote.log"
+    return log_dir() / "deskremote.log"
 
 
 def setup_logging(path: Path | None = None) -> Path:

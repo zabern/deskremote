@@ -13,6 +13,7 @@ from PySide6.QtCore import QLockFile, QObject, QProcess, Signal
 from PySide6.QtWidgets import QApplication
 
 from .core.anlage import Anlage, station_favorite
+from .core.paths import cache_root
 from .core.config import load_config, needs_logo_lookup, save_config, take_anlage_favorites
 from .core.radio import RadioBrowser
 from .i18n import set_language, tr
@@ -34,8 +35,7 @@ from .ui.worker import Worker
 
 
 def cache_dir() -> Path:
-    base = os.environ.get("LOCALAPPDATA") or str(Path.home())
-    return Path(base) / "DeskRemote" / "covers"
+    return cache_root() / "covers"
 
 
 class _Bridge(QObject):

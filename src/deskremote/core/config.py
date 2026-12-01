@@ -1,15 +1,17 @@
-"""Einstellungen und Favoriten, gespeichert als JSON unter %APPDATA%\\DeskRemote."""
+"""Einstellungen und Favoriten, gespeichert als JSON (Ort siehe core.paths)."""
 
 from __future__ import annotations
 
 import json
 import os
 import re
+import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from ..i18n import LANGUAGES, system_language
+from . import paths
 
 
 MUSIC_KINDS = ("album", "track", "artist")
@@ -180,12 +182,13 @@ def default_config() -> Config:
 
 
 def config_path() -> Path:
-    base = os.environ.get("APPDATA") or str(Path.home())
-    return Path(base) / "DeskRemote" / "config.json"
+    return paths.data_dir() / "config.json"
 
 
 def _take_over_old_config(new: Path) -> None:
-    """Früherer Name „DeskRemote“: vorhandene Einstellungen einmalig übernehmen (alte Datei bleibt)."""
+    """Früherer Name „RaumfeldDesk“: vorhandene Einstellungen einmalig übernehmen (alte Datei bleibt)."""
+    if sys.platform != "win32":
+        return  # den alten Namen gab es nur unter Windows
     old = new.parent.parent / "RaumfeldDesk" / "config.json"
     if new.exists() or not old.exists():
         return
