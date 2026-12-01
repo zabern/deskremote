@@ -35,7 +35,7 @@ def test_exe_build_waits_only_for_windows_tests():
     assert jobs["windows"]["needs"] == "tests-windows"
     assert jobs["mac"]["needs"] == "tests-mac"
     assert jobs["tests-windows"]["with"]["os"] == '["windows-latest"]'
-    assert jobs["tests-mac"]["with"]["os"] == '["macos-latest"]'
+    assert jobs["tests-mac"]["with"]["os"] == '["macos-15-intel"]'  # arm64-Rechner oft knapp
 
 
 def test_tests_workflow_defaults_to_both_systems():

@@ -24,10 +24,12 @@ jobs:
     with:
       os: '["windows-latest"]'
 
+  # Mac-Tests auf Intel: Apple-Silicon-Rechner sind bei GitHub oft knapp und würden sonst
+  # auch den Intel-Bau blockieren (die Tests prüfen auf beiden Mac-Typen dasselbe)
   tests-mac:
     uses: ./.github/workflows/tests.yml
     with:
-      os: '["macos-latest"]'
+      os: '["macos-15-intel"]'
 
   windows:
     needs: tests-windows
