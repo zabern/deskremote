@@ -37,6 +37,11 @@ _FONT = '".AppleSystemUIFont"' if _MAC else '"Segoe UI"'
 _PT, _HEAD_PT = ("13pt", "15pt") if _MAC else ("10pt", "11pt")
 _ICON_FONT = "" if _MAC else (
     'QPushButton[icon_btn="true"] { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 10pt; }\n')
+# Mac: Auswahlliste als normale Liste unter dem Feld (sonst legt macOS sie mit Häkchen-Spalte
+# über das Feld und schneidet Texte ab) und eigener Platz für den Pfeil
+_MAC_COMBO = ("QComboBox { combobox-popup: 0; padding-right: 26px; }\n"
+              f"QComboBox QAbstractItemView {{ background: {CARD}; color: {WHITE}; border: 1px solid #2A2A2A;"
+              f" selection-background-color: {RED}; outline: none; }}\n") if _MAC else ""
 
 STYLESHEET = f"""
 QWidget {{ background: {BLACK}; color: {WHITE}; font-family: {_FONT}; font-size: {_PT}; }}
@@ -75,7 +80,7 @@ QLineEdit, QComboBox, QListWidget, QKeySequenceEdit {{ background: {CARD}; borde
 QLineEdit:focus, QComboBox:focus {{ border-color: {RED}; }}
 QCheckBox::indicator {{ width: 16px; height: 16px; border: 1px solid #555555; border-radius: 3px; }}
 QCheckBox::indicator:checked {{ background: {RED}; border-color: {RED}; }}
-QMenu {{ background: {CARD}; border: 1px solid #2A2A2A; }}
+{_MAC_COMBO}QMenu {{ background: {CARD}; border: 1px solid #2A2A2A; }}
 QMenu::item:selected {{ background: {RED}; }}
 """
 

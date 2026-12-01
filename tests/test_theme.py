@@ -79,3 +79,16 @@ def test_stylesheet_mac_system_font(monkeypatch):
 def _reload_theme_back():
     yield
     importlib.reload(theme)
+
+
+def test_mac_combobox_popup_not_clipped(monkeypatch):
+    """macOS legt die Liste sonst mit Häkchen-Spalte über das Feld und schneidet „Deutsch“ ab."""
+    monkeypatch.setattr("sys.platform", "darwin")
+    css = importlib.reload(theme).STYLESHEET
+    assert "combobox-popup: 0" in css and "padding-right: 26px" in css
+    assert "QComboBox QAbstractItemView" in css and "selection-background-color: #E2001A" in css
+
+
+def test_windows_combobox_unchanged(monkeypatch):
+    monkeypatch.setattr("sys.platform", "win32")
+    assert "combobox-popup" not in importlib.reload(theme).STYLESHEET
