@@ -25,7 +25,12 @@ def language() -> str:
 
 
 def system_language() -> str:
-    """Sprache für den allerersten Start: deutsches Windows → Deutsch, sonst Englisch."""
+    """Sprache für den allerersten Start: deutsches System → Deutsch, sonst Englisch."""
+    if sys.platform == "darwin":
+        # locale.getlocale() ist in einer .app oft leer; macOS kennt die bevorzugte Sprache
+        from PySide6.QtCore import QLocale
+        langs = list(QLocale.system().uiLanguages())
+        return "de" if langs and langs[0].lower().startswith("de") else "en"
     if sys.platform == "win32":
         try:
             import ctypes

@@ -134,15 +134,21 @@ def _default_favorites() -> list[Favorite]:
     ]
 
 
-def _default_hotkeys() -> dict[str, str]:
+def _default_hotkeys(platform: str | None = None) -> dict[str, str]:
+    if (platform or sys.platform) == "darwin":
+        # Qt-Schreibweise auf dem Mac: „Meta“ = ⌃, „Ctrl“ wäre ⌘. ⌃⌥Leertaste belegt macOS
+        # (Eingabequelle wechseln), daher ⌃⌥P für Play/Pause.
+        mod, play = "Meta+Alt+", "Meta+Alt+P"
+    else:
+        mod, play = "Ctrl+Alt+", "Ctrl+Alt+Space"
     return {
-        "volume_up": "Ctrl+Alt+Up",
-        "volume_down": "Ctrl+Alt+Down",
-        "play_pause": "Ctrl+Alt+Space",
-        "favorite_1": "Ctrl+Alt+1",
-        "favorite_2": "Ctrl+Alt+2",
-        "favorite_3": "Ctrl+Alt+3",
-        "standby": "Ctrl+Alt+0",
+        "volume_up": mod + "Up",
+        "volume_down": mod + "Down",
+        "play_pause": play,
+        "favorite_1": mod + "1",
+        "favorite_2": mod + "2",
+        "favorite_3": mod + "3",
+        "standby": mod + "0",
     }
 
 

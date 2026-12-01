@@ -132,3 +132,16 @@ def test_settings_window_in_english(qtbot):
     assert w.windowTitle() == "Settings"
     texts = {b.text() for b in w.findChildren(QPushButton)}
     assert {"Save", "Cancel", "Delete"} <= texts
+
+
+@pytest.mark.parametrize("langs, expected", [(["de-AT", "en-US"], "de"), (["en-US", "de-DE"], "en"), ([], "en")])
+def test_system_language_mac(monkeypatch, langs, expected):
+    from PySide6.QtCore import QLocale
+
+    class FakeLocale:
+        def uiLanguages(self):
+            return langs
+
+    monkeypatch.setattr("sys.platform", "darwin")
+    monkeypatch.setattr(QLocale, "system", staticmethod(lambda: FakeLocale()))
+    assert i18n.system_language() == expected
