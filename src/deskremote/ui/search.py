@@ -1,4 +1,4 @@
-"""Sendersuche über TuneIn auf der Raumfeld-Anlage – ☆ legt einen Teufel-Favoriten an."""
+"""Sendersuche über TuneIn auf der Raumfeld-Anlage – ☆ legt einen Teufel-Favoriten an, ★ entfernt ihn."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPushButton, QScrollArea, 
 
 from ..core.config import Config, Favorite
 from ..i18n import tr
+from .confirm import confirm_anlage_removal
 from .theme import app_icon, PlainLabel, ICON_PLAY, STYLESHEET, set_glyph
 
 DEBOUNCE_MS = 400
@@ -18,6 +19,7 @@ DEBOUNCE_MS = 400
 class SearchWindow(QWidget):
     play = Signal(object)  # Favorite (Suchtreffer, direkt abspielen)
     add_requested = Signal(str)  # Objekt-ID → in die Teufel-Favoriten
+    remove_requested = Signal(str)  # Ziel-Objekt → aus den Teufel-Favoriten entfernen (nach Rückfrage)
     _results_ready = Signal(int, object)  # Generation, Liste oder Fehlertext
 
     def __init__(self, search: Callable[[str], list[Favorite]], cfg: Config, run_async: bool = True):
@@ -92,6 +94,7 @@ class SearchWindow(QWidget):
             target = star.property("target")
             if target:
                 star.setText("★" if target in on_anlage else ("…" if target in self._pending else "☆"))
+                self._star_tooltip(star, target in on_anlage)
 
     # --- intern ---------------------------------------------------------
     def _targets(self) -> set[str]:
@@ -133,15 +136,30 @@ class SearchWindow(QWidget):
         star.setObjectName(f"star:{i}")
         star.setProperty("round", True)
         star.setProperty("target", hit.target)
-        star.setToolTip(tr("Zu den Teufel-Favoriten (auch in der Teufel-App)"))
+        self._star_tooltip(star, hit.target in self._targets())
         star.clicked.connect(lambda _=False, f=hit, b=star: self._add_favorite(f, b))
         lay.addWidget(name, 1)
         lay.addWidget(play)
         lay.addWidget(star)
         return w
 
+    @staticmethod
+    def _star_tooltip(star: QPushButton, on_anlage: bool) -> None:
+        star.setToolTip(tr("Aus den Teufel-Favoriten entfernen (auch in der Teufel-App)") if on_anlage
+                        else tr("Zu den Teufel-Favoriten (auch in der Teufel-App)"))
+
+    def confirm_remove(self, name: str) -> bool:
+        return confirm_anlage_removal(self, [name])
+
     def _add_favorite(self, hit: Favorite, button: QPushButton) -> None:
+        """☆ legt auf der Anlage an, ★ entfernt dort (nach Rückfrage – wirkt auch in der Teufel-App)."""
         if hit.target in self._targets():
+            entry = next(f for f in self.cfg.anlage_favorites or [] if f.on_anlage and f.target == hit.target)
+            if self.confirm_remove(entry.name):
+                button.setText("…")  # die Anlage bestätigt mit der neuen Liste
+                self.remove_requested.emit(hit.target)
+            return
+        if hit.target in self._pending:
             return  # erneutes Klicken auf „…“ ist harmlos: die Anlage legt nie doppelt an
         self._pending.add(hit.target)
         button.setText("…")  # die Anlage bestätigt mit der neuen Liste

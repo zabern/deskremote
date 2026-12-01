@@ -142,6 +142,7 @@ class App:
             w = SearchWindow(self._search_stations, self.cfg)
             w.play.connect(self.play_on_target)
             w.add_requested.connect(lambda object_id: self.submit("add_favorite", (object_id,)))
+            w.remove_requested.connect(lambda target: self._remove_on_anlage([target]))
             return w
         self._show("search", make)
 

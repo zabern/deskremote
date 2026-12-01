@@ -606,3 +606,30 @@ def test_app_removes_music_star_on_anlage():
     from deskremote import app
     src = Path(app.__file__).read_text(encoding="utf-8")
     assert "w.remove_requested.connect(lambda target: self._remove_on_anlage([target]))" in src
+
+
+def test_search_star_click_on_filled_star_removes_after_confirmation(qtbot, monkeypatch):
+    """2.6.1: auch in der Sendersuche entfernt ★ den Teufel-Favoriten (nach Rückfrage)."""
+    cfg = anlage_cfg()
+    w = search_window(qtbot, cfg, [Favorite(FM4.name, FM4.url, kind=ANLAGE, target=FM4.target, sub="station")])
+    w.search_now("fm4")
+    star = w.findChild(QPushButton, "star:0")
+    assert star.text() == "★"
+    asked = []
+    monkeypatch.setattr(w, "confirm_remove", lambda name: asked.append(name) or False)
+    removed = []
+    w.remove_requested.connect(removed.append)
+    qtbot.mouseClick(star, Qt.LeftButton)
+    assert asked == [FM4.name] and removed == [] and star.text() == "★"
+    monkeypatch.setattr(w, "confirm_remove", lambda name: True)
+    qtbot.mouseClick(star, Qt.LeftButton)
+    assert removed == [FM4.target] and star.text() == "…"
+    take_anlage_favorites(cfg, [f for f in FAVS if f.target != FM4.target])  # Anlage bestätigt
+    w.refresh_stars()
+    assert star.text() == "☆"
+
+
+def test_app_removes_search_star_on_anlage():
+    from deskremote import app
+    src = Path(app.__file__).read_text(encoding="utf-8")
+    assert src.count("w.remove_requested.connect(lambda target: self._remove_on_anlage([target]))") == 2

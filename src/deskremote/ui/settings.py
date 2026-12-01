@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from ..core.config import HOTKEY_SLOTS, Config, Favorite
 from ..i18n import LANGUAGES, language, set_language, tr
+from .confirm import confirm_anlage_removal
 from .theme import app_icon, checkbox_style, PlainLabel, STYLESHEET
 
 HOTKEY_LABELS = {
@@ -256,16 +257,7 @@ class SettingsWindow(QWidget):
             QMessageBox.warning(self, tr("Sender von Hand"), tr("Die Adresse muss mit http:// oder https:// beginnen."))
 
     def confirm_removal(self, names: list[str]) -> bool:
-        box = QMessageBox(QMessageBox.Question, tr("Teufel-Favoriten"),
-                          tr("Diese Favoriten werden auf der Anlage entfernt – auch in der Teufel-App:\n\n{names}",
-                             names="\n".join(names)))
-        box.setTextFormat(Qt.PlainText)  # Sendernamen kommen von TuneIn – nie als HTML auswerten
-        box.setWindowIcon(app_icon())
-        box.setStyleSheet(STYLESHEET)
-        ok = box.addButton(tr("Entfernen"), QMessageBox.AcceptRole)
-        box.addButton(tr("Abbrechen"), QMessageBox.RejectRole)
-        box.exec()
-        return box.clickedButton() is ok
+        return confirm_anlage_removal(None, names)
 
     def _save(self) -> None:
         before = list(self.cfg.active_favorites())
