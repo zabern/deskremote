@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+import sys
 import time
 from urllib.parse import urlparse
 
@@ -52,8 +53,23 @@ def _local_ipv4() -> list[str]:
     try:
         infos = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
     except OSError:
-        return []
-    return sorted({i[4][0] for i in infos if not i[4][0].startswith("127.")})
+        infos = []
+    ips = {i[4][0] for i in infos}
+    if sys.platform == "darwin":
+        ips |= _route_ipv4()  # macOS löst den eigenen Namen oft nur zu 127.0.0.1 auf
+    return sorted(ip for ip in ips if not ip.startswith("127."))
+
+
+def _route_ipv4() -> set[str]:
+    """Adresse der Schnittstelle, über die SSDP-Multicast hinausgeht (connect sendet nichts)."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.connect(_SSDP_ADDR)
+        return {sock.getsockname()[0]}
+    except OSError:
+        return set()
+    finally:
+        sock.close()
 
 
 def _msearch(st: str) -> bytes:
