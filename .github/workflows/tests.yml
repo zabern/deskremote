@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_call:
+    inputs:
+      os:
+        description: Systeme als JSON-Liste (Release ruft Windows und Mac getrennt auf)
+        type: string
+        default: '["windows-latest", "macos-latest"]'
 
 permissions:
   contents: read
@@ -13,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: ${{ fromJSON(inputs.os || '["windows-latest", "macos-latest"]') }}
     # Windows testet auf der normalen Darstellung (offscreen kennt dort die Windows-Schriften nicht);
     # den Mac stellt tests/conftest.py auf offscreen mit 72 dpi.
     runs-on: ${{ matrix.os }}
