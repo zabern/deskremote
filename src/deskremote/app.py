@@ -9,7 +9,7 @@ import threading
 from pathlib import Path
 
 import httpx
-from PySide6.QtCore import QLockFile, QObject, QProcess, Signal
+from PySide6.QtCore import QLockFile, QObject, QProcess, QProcessEnvironment, Signal
 from PySide6.QtWidgets import QApplication
 
 from .core.anlage import Anlage, station_favorite
@@ -249,11 +249,8 @@ class App:
 
     def restart(self) -> None:
         """Neue Instanz starten und selbst beenden; die neue wartet, bis diese ihre Sperre freigibt."""
-        if getattr(sys, "frozen", False):
-            program, args = sys.executable, [RESTART_FLAG]
-        else:
-            program, args = sys.executable, ["-m", "deskremote", RESTART_FLAG]
-        if QProcess.startDetached(program, args)[0]:
+        started = restart_process().startDetached()
+        if started[0] if isinstance(started, tuple) else started:
             self.qapp.quit()
 
     def start(self) -> None:
@@ -270,6 +267,22 @@ class App:
 
 
 RESTART_FLAG = "--restart"
+
+
+def restart_process() -> QProcess:
+    """Der Prozess für den Neustart (noch nicht gestartet).
+
+    PYINSTALLER_RESET_ENVIRONMENT: Die Windows-exe entpackt sich in einen Temp-Ordner. Ohne
+    den Schalter erbt die neue Instanz dessen Angaben, läuft aus dem Ordner der alten – und
+    die alte löscht ihn beim Beenden („Failed to remove temporary directory“).
+    """
+    p = QProcess()
+    p.setProgram(sys.executable)
+    p.setArguments([RESTART_FLAG] if getattr(sys, "frozen", False) else ["-m", "deskremote", RESTART_FLAG])
+    env = QProcessEnvironment.systemEnvironment()
+    env.insert("PYINSTALLER_RESET_ENVIRONMENT", "1")
+    p.setProcessEnvironment(env)
+    return p
 
 
 def main() -> int:
