@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sys
+
 from PySide6.QtCore import QPoint, Signal
 from PySide6.QtGui import QAction, QCursor, QGuiApplication
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
@@ -9,7 +11,7 @@ from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 from ..i18n import tr
 from ..core.config import Config
 from .popup import Popup
-from .theme import STYLESHEET, tray_icon
+from .theme import STYLESHEET, menubar_icon
 
 
 class Tray(QSystemTrayIcon):
@@ -18,20 +20,25 @@ class Tray(QSystemTrayIcon):
     quit_requested = Signal()
 
     def __init__(self, popup: Popup, cfg: Config):
-        super().__init__(tray_icon(False))
+        super().__init__(menubar_icon(False))
         self.popup = popup
         self.cfg = cfg
         self._online = False
         self.setToolTip(tr("DeskRemote – verbinde …"))
         self._menu = QMenu()
         self._menu.setStyleSheet(STYLESHEET)
-        self._menu.aboutToShow.connect(self._build_menu)
-        self.setContextMenu(self._menu)
+        self._mac = sys.platform == "darwin"
+        if self._mac:
+            # Mit Kontextmenü öffnet macOS bei jedem Klick das Menü – Linksklick soll das Fenster zeigen
+            self._build_menu()
+        else:
+            self._menu.aboutToShow.connect(self._build_menu)
+            self.setContextMenu(self._menu)
         self.activated.connect(self._on_activated)
 
     def set_online(self, online: bool) -> None:
         self._online = online
-        self.setIcon(tray_icon(online))
+        self.setIcon(menubar_icon(online))
         self.setToolTip("DeskRemote" if online else tr("DeskRemote – Anlage nicht erreichbar"))
 
     def notify(self, text: str) -> None:
@@ -44,6 +51,10 @@ class Tray(QSystemTrayIcon):
                 self.popup.hide()
             elif not self.popup.recently_auto_hidden():
                 self.show_popup()  # sonst war der Klick der, der das Fenster gerade geschlossen hat
+        elif reason == QSystemTrayIcon.Context and self._mac:
+            self.popup.hide()
+            self._build_menu()
+            self._menu.popup(QCursor.pos())
 
     def show_popup(self) -> None:
         self.popup.adjustSize()

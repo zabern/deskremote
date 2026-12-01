@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import sys
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap
@@ -168,6 +169,26 @@ def spotify_icon_uri(px: int = SPOTIFY_ICON_PX) -> str:
     return _spotify_uris[px]
 
 
+def _draw_speaker(p: QPainter, fg: QColor) -> None:
+    """Lautsprecher mit zwei Schallwellen auf 64×64."""
+    body = QPainterPath()
+    body.moveTo(12, 26)
+    body.lineTo(22, 26)
+    body.lineTo(34, 15)
+    body.lineTo(34, 49)
+    body.lineTo(22, 38)
+    body.lineTo(12, 38)
+    body.closeSubpath()
+    p.setPen(Qt.NoPen)
+    p.setBrush(fg)
+    p.drawPath(body)
+    pen = QPen(fg, 4, Qt.SolidLine, Qt.RoundCap)
+    p.setPen(pen)
+    p.setBrush(Qt.NoBrush)
+    p.drawArc(QRectF(30, 22, 14, 20), -50 * 16, 100 * 16)
+    p.drawArc(QRectF(30, 14, 24, 36), -50 * 16, 100 * 16)
+
+
 def tray_icon(online: bool) -> QIcon:
     """Schlichtes Lautsprecher-Symbol mit Schallwellen; online mit rotem Punkt, offline grau."""
     size = 64
@@ -178,25 +199,30 @@ def tray_icon(online: bool) -> QIcon:
     p.setBrush(QColor(BLACK))
     p.setPen(Qt.NoPen)
     p.drawRoundedRect(QRectF(0, 0, size, size), 14, 14)
-    fg = QColor(WHITE if online else OFFLINE_GREY)
-    body = QPainterPath()
-    body.moveTo(12, 26)
-    body.lineTo(22, 26)
-    body.lineTo(34, 15)
-    body.lineTo(34, 49)
-    body.lineTo(22, 38)
-    body.lineTo(12, 38)
-    body.closeSubpath()
-    p.setBrush(fg)
-    p.drawPath(body)
-    pen = QPen(fg, 4, Qt.SolidLine, Qt.RoundCap)
-    p.setPen(pen)
-    p.setBrush(Qt.NoBrush)
-    p.drawArc(QRectF(30, 22, 14, 20), -50 * 16, 100 * 16)
-    p.drawArc(QRectF(30, 14, 24, 36), -50 * 16, 100 * 16)
+    _draw_speaker(p, QColor(WHITE if online else OFFLINE_GREY))
     if online:
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(RED))
         p.drawEllipse(QPointF(51, 51), 8, 8)
     p.end()
     return QIcon(pix)
+
+
+def menubar_icon(online: bool) -> QIcon:
+    """Symbol im Infobereich: Windows die Kachel, der Mac ein einfarbiges Vorlagenbild.
+
+    Auf dem Mac färbt das System das Bild passend zur hellen oder dunklen Menüleiste ein;
+    „Anlage nicht erreichbar“ zeigt dasselbe Symbol halb durchsichtig.
+    """
+    if sys.platform != "darwin":
+        return tray_icon(online)
+    size = 64
+    pix = QPixmap(size, size)
+    pix.fill(Qt.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.Antialiasing)
+    _draw_speaker(p, QColor(0, 0, 0, 255 if online else 110))
+    p.end()
+    icon = QIcon(pix)
+    icon.setIsMask(True)
+    return icon
