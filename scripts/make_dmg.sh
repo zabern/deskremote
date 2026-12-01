@@ -8,6 +8,14 @@ trap 'rm -rf "$STAGE"' EXIT
 cp -R dist/DeskRemote.app "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 OUT="dist/DeskRemote-mac-$LABEL.dmg"
-rm -f "$OUT"
-hdiutil create -quiet -volname DeskRemote -srcfolder "$STAGE" -format UDZO "$OUT"
-echo "$OUT"
+# hdiutil hängt auf GitHub-Rechnern gelegentlich („Resource busy“) – dann kurz warten, neu versuchen
+for attempt in 1 2 3; do
+  rm -f "$OUT"
+  if hdiutil create -volname DeskRemote -srcfolder "$STAGE" -format UDZO "$OUT"; then
+    echo "$OUT"
+    exit 0
+  fi
+  echo "hdiutil fehlgeschlagen (Versuch $attempt von 3)" >&2
+  sleep $((attempt * 10))
+done
+exit 1
